@@ -1,0 +1,169 @@
+// 🎄 Christmas Light Sequencer
+// 11 LED pairs on D1 - D11 (each pair in series + resistor)
+
+const byte pins[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+const byte N = sizeof(pins);
+const byte pwmPins[] = {3, 5, 6, 9, 10, 11};   // Uno PWM pins
+const byte PWM_N = sizeof(pwmPins);
+
+void setup() {
+  for (byte i = 0; i < N; i++) pinMode(pins[i], OUTPUT);
+  randomSeed(analogRead(A0));   // A0 left floating = random seed
+}
+
+// ---------- helpers ----------
+void allOff() { for (byte i = 0; i < N; i++) digitalWrite(pins[i], LOW); }
+void allOn()  { for (byte i = 0; i < N; i++) digitalWrite(pins[i], HIGH); }
+
+// ---------- patterns ----------
+
+// 1. Classic chase
+void chase(int rounds, int d) {
+  for (int r = 0; r < rounds; r++)
+    for (byte i = 0; i < N; i++) {
+      digitalWrite(pins[i], HIGH); delay(d);
+      digitalWrite(pins[i], LOW);
+    }
+}
+
+// 2. Bounce (Knight Rider style)
+void bounce(int rounds, int d) {
+  for (int r = 0; r < rounds; r++) {
+    for (int i = 0; i < N; i++)     { digitalWrite(pins[i], HIGH); delay(d); digitalWrite(pins[i], LOW); }
+    for (int i = N - 2; i > 0; i--) { digitalWrite(pins[i], HIGH); delay(d); digitalWrite(pins[i], LOW); }
+  }
+}
+
+// 3. Comet with a tail (3 lights long)
+void comet(int rounds, int d) {
+  for (int r = 0; r < rounds; r++)
+    for (int head = 0; head < N + 3; head++) {
+      allOff();
+      for (int t = 0; t < 3; t++) {
+        int p = head - t;
+        if (p >= 0 && p < N) digitalWrite(pins[p], HIGH);
+      }
+      delay(d);
+    }
+  allOff();
+}
+
+// 4. Odd / even alternate
+void alternate(int rounds, int d) {
+  for (int r = 0; r < rounds; r++) {
+    for (byte i = 0; i < N; i++) digitalWrite(pins[i], i % 2 == 0);
+    delay(d);
+    for (byte i = 0; i < N; i++) digitalWrite(pins[i], i % 2 != 0);
+    delay(d);
+  }
+  allOff();
+}
+
+// 5. Fill up then empty out
+void fillUp(int d) {
+  for (byte i = 0; i < N; i++) { digitalWrite(pins[i], HIGH); delay(d); }
+  delay(250);
+  for (int i = N - 1; i >= 0; i--) { digitalWrite(pins[i], LOW); delay(d); }
+}
+
+// 6. Center out
+void centerOut(int rounds, int d) {
+  byte mid = N / 2;
+  for (int r = 0; r < rounds; r++) {
+    for (byte k = 0; k <= mid; k++) {
+      digitalWrite(pins[mid - k], HIGH);
+      digitalWrite(pins[mid + k], HIGH);
+      delay(d);
+    }
+    for (int k = mid; k >= 0; k--) {
+      digitalWrite(pins[mid - k], LOW);
+      digitalWrite(pins[mid + k], LOW);
+      delay(d);
+    }
+  }
+}
+
+// 7. Edges in
+void edgesIn(int rounds, int d) {
+  byte mid = N / 2;
+  for (int r = 0; r < rounds; r++) {
+    for (byte k = 0; k <= mid; k++) {
+      digitalWrite(pins[k], HIGH);
+      digitalWrite(pins[N - 1 - k], HIGH);
+      delay(d);
+    }
+    for (byte k = 0; k <= mid; k++) {
+      digitalWrite(pins[k], LOW);
+      digitalWrite(pins[N - 1 - k], LOW);
+      delay(d);
+    }
+  }
+}
+
+// 8. Random sparkle
+void sparkle(int count, int d) {
+  for (int c = 0; c < count; c++) {
+    byte p = pins[random(N)];
+    digitalWrite(p, !digitalRead(p));
+    delay(d);
+  }
+  allOff();
+}
+
+// 9. Everything blinks together
+void blinkAll(int rounds, int d) {
+  for (int r = 0; r < rounds; r++) {
+    allOn();  delay(d);
+    allOff(); delay(d);
+  }
+}
+
+// 10. Rapid strobe finale
+void strobe(int rounds) {
+  for (int r = 0; r < rounds; r++) {
+    allOn();  delay(30);
+    allOff(); delay(30);
+  }
+}
+
+// 11. Heartbeat
+void heartbeat(int rounds) {
+  for (int r = 0; r < rounds; r++) {
+    allOn(); delay(100); allOff(); delay(100);
+    allOn(); delay(100); allOff(); delay(600);
+  }
+}
+
+// 12. Breathing glow (only PWM pins can fade)
+void breathe(int rounds) {
+  allOff();
+  for (int r = 0; r < rounds; r++) {
+    for (int b = 0; b <= 255; b += 5) {
+      for (byte i = 0; i < PWM_N; i++) analogWrite(pwmPins[i], b);
+      delay(15);
+    }
+    for (int b = 255; b >= 0; b -= 5) {
+      for (byte i = 0; i < PWM_N; i++) analogWrite(pwmPins[i], b);
+      delay(15);
+    }
+  }
+  allOff();
+}
+
+// ---------- main show ----------
+void loop() {
+  chase(3, 80);
+  bounce(3, 60);
+  comet(3, 70);
+  alternate(8, 250);
+  fillUp(90);
+  centerOut(3, 120);
+  edgesIn(3, 120);
+  sparkle(80, 70);
+  blinkAll(5, 300);
+  heartbeat(3);
+  breathe(2);
+  chase(5, 35);      // fast chase
+  strobe(15);        // finale
+  delay(500);
+}
